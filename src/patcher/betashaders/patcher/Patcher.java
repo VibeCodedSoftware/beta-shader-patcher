@@ -78,12 +78,14 @@ public final class Patcher implements Opcodes {
         if (hunger) {
             new HungerPatches(this).apply();
         }
+        patchOptionsScreen(payload);
 
         // Runtime classes and resources (everything in the payload except mixin sources).
         for (Map.Entry<String, byte[]> e : payload.entrySet()) {
             String k = e.getKey();
             if (k.startsWith("net/mine_diver/")) continue;          // handled by addGlslClasses
             if (k.startsWith("addon/")) continue;
+            if (k.equals(MENU + ".class")) continue;                  // handled by patchOptionsScreen
             if (!shaders && isShaderOnly(k)) continue;
             out.put(k, e.getValue());
         }
@@ -91,6 +93,38 @@ public final class Patcher implements Opcodes {
             + "\nglslCompatible=" + glslCompatible + "\n";
         out.put("betashaders/build.properties", props.getBytes("UTF-8"));
         return out;
+    }
+
+    static final String MENU = "BetaShaderSettings";
+
+    /** Options screen: adds a "Shader Settings..." button that opens our settings screen. Optional. */
+    private void patchOptionsScreen(Map<String, byte[]> payload) {
+        byte[] menu = payload.get(MENU + ".class");
+        ClassNode cn = load("co");
+        if (menu == null || cn == null || !"da".equals(cn.superName)) {
+            log.warn("Options screen not found - no settings button (F7/F8/F9 and betashaders.properties still work)");
+            return;
+        }
+        List<String> missing = missingRefs(Asm.read(menu));
+        MethodNode init = Asm.method(cn, "b", "()V");
+        MethodNode action = Asm.method(cn, "a", "(Lke;)V");
+        if (!missing.isEmpty() || init == null || action == null) {
+            log.warn("Options screen differs in this pack - no settings button" + (missing.isEmpty() ? "" : " (" + missing + ")"));
+            return;
+        }
+        log.info("Patching Options screen (co)");
+        int n = Asm.insertBeforeReturns(init, new Asm.CodeFactory() {
+            public InsnList make() {
+                return list(new VarInsnNode(ALOAD, 0), new MethodInsnNode(INVOKESTATIC, MENU, "addButton", "(Lda;)V", false));
+            }
+        });
+        LabelNode notOurs = new LabelNode();
+        Asm.insertHead(action, list(new VarInsnNode(ALOAD, 0), new VarInsnNode(ALOAD, 1),
+            new MethodInsnNode(INVOKESTATIC, MENU, "click", "(Lda;Lke;)Z", false), new JumpInsnNode(IFEQ, notOurs),
+            new InsnNode(RETURN), notOurs));
+        report("settings button", n, false);
+        save(cn);
+        out.put(MENU + ".class", menu);
     }
 
     private static boolean isShaderOnly(String k) {

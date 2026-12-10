@@ -46,7 +46,9 @@ public final class Debug {
         String shot = shotRequest;
         if (shot != null && !shot.startsWith("hud_")) {
             shotRequest = null;
+            if (shot.startsWith("front_")) GL11.glReadBuffer(GL11.GL_FRONT);   // last shown frame, menus included
             save(r.bs$width(), r.bs$height(), shot);
+            if (shot.startsWith("front_")) GL11.glReadBuffer(GL11.GL_BACK);
         }
     }
 

@@ -23,6 +23,8 @@ public final class Config {
 
     public static boolean water = true;
     public static boolean glsl = true;
+    /** Hunger bar (when the hunger module is installed). */
+    public static boolean hunger = true;
     public static String quality = "balanced";
 
     /** Reflection resolution relative to the window (0.25 - 1.0). */
@@ -64,6 +66,7 @@ public final class Config {
         }
         water = bool(p, "water", true);
         glsl = bool(p, "glsl", true);
+        hunger = bool(p, "hunger", true);
         applyQuality(p.getProperty("quality", "balanced").trim());
         for (String k : new String[] {"reflectionScale", "reflectionInterval", "reflectEntities", "reflectParticles", "reflectClouds"}) {
             if (p.getProperty(k) != null) overridden.add(k);
@@ -131,7 +134,8 @@ public final class Config {
                 out.write("# Beta Shader Patcher settings. Delete this file to restore defaults.\n");
                 out.write("# Hotkeys in game: F7 water on/off, F8 GLSL shaders on/off, F9 reflection quality.\n\n");
                 out.write("# Planar water reflections\nwater=" + water + "\n");
-                out.write("# GLSL shader pack from the 'shaders' folder (SEUS etc.). Heavy on old GPUs.\nglsl=" + glsl + "\n\n");
+                out.write("# GLSL shader pack from the 'shaders' folder (SEUS etc.). Heavy on old GPUs.\nglsl=" + glsl + "\n");
+                out.write("# Hunger bar (if installed). Off = food heals directly, like vanilla beta.\nhunger=" + hunger + "\n\n");
                 out.write("# Preset: fast | balanced | fancy (F9 cycles it).\nquality=" + quality + "\n");
                 out.write("# Remove the '#' in front of a line below to override the preset.\n");
                 out.write("# Reflection resolution as a fraction of the window (0.25 - 1.0). Biggest FPS knob.\n" + o("reflectionScale") + "reflectionScale=" + reflectionScale + "\n");
@@ -149,6 +153,15 @@ public final class Config {
         } catch (Exception e) {
             System.out.println("[BetaShaders] could not write " + FILE + ": " + e);
         }
+    }
+
+    /** Marks a preset value as set by the user (written uncommented). */
+    static void override(String k) {
+        overridden.add(k);
+    }
+
+    static void clearOverrides() {
+        overridden.clear();
     }
 
     private static String o(String k) {

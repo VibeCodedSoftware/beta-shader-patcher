@@ -13,6 +13,10 @@ javac --release 8 -nowarn -d "$B/stubs" $(find src/stubs -name '*.java')
 echo "[2/4] runtime (goes inside minecraft.jar)"
 javac --release 8 -Xlint:-options -d "$B/runtime" -cp "$B/stubs${SEP}$TP/GLSL-1.0.1.jar${SEP}$TP/lwjgl-2.9.4.jar" $(find src/runtime -name '*.java')
 cp -r "$B/runtime/betashaders" "$B/payload/"
+# settings screen: game (default) package, compiled against GUI stubs; only the screen itself is shipped
+mkdir -p "$B/menu"
+javac --release 8 -Xlint:-options -d "$B/menu" -cp "$B/stubs${SEP}$B/runtime" $(find src/menu-stubs src/menu -name '*.java')
+cp "$B/menu/BetaShaderSettings.class" "$B/payload/"
 cp -r src/runtime-res/* "$B/payload/"
 mkdir -p "$B/payload/addon"
 cp shaderpack-addon/* "$B/payload/addon/"

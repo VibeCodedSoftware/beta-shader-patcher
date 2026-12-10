@@ -39,6 +39,8 @@ public final class Hunger {
 
     private static HungerPlayer active(Object player) {
         if (!(player instanceof HungerPlayer)) return null;
+        Config.load();
+        if (!Config.hunger) return null;
         HungerPlayer p = (HungerPlayer) player;
         return p.bs$hungerActive() ? p : null;
     }

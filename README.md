@@ -64,15 +64,27 @@ java -jar BetaShaderPatcher.jar --vanilla minecraft.jar --jarmod pack.zip --zip 
 
 ## In game
 
+**Options → Shader Settings...** opens a settings page with these settings:
+
+- water reflections and shader pack on/off
+- quality preset
+- reflection detail and update rate
+- what is reflected (mobs, clouds, particles)
+- reflectivity and waves
+- hunger bar on/off
+
+Changes apply immediately and are saved.
+
+Hotkeys:
+
 | Key | Action |
 |-----|--------|
 | F7  | Water reflections on/off |
 | F8  | Shader pack on/off |
 | F9  | Quality: fast / balanced / fancy |
 
-Settings are saved to `.minecraft/betashaders.properties`. Besides the keys, you can set
-reflection resolution, reflection update interval, what is reflected, reflectivity and
-wave strength there.
+Everything is saved to `.minecraft/betashaders.properties`, which you can also edit by hand,
+for example to change the hotkeys or the water search radius.
 
 ### Performance tips
 
