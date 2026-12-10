@@ -18,6 +18,8 @@ public final class Debug {
     public static volatile String shotRequest;
     /** Average milliseconds per frame over the last 120 frames. */
     public static volatile double avgFrameMs;
+    /** Test harness: runs once on the render thread at the end of the next world frame. */
+    public static volatile Runnable runOnRender;
 
     private static long last;
     private static double acc;
@@ -36,6 +38,11 @@ public final class Debug {
             }
         }
         last = now;
+        Runnable run = runOnRender;
+        if (run != null) {
+            runOnRender = null;
+            run.run();
+        }
         String shot = shotRequest;
         if (shot != null && !shot.startsWith("hud_")) {
             shotRequest = null;

@@ -580,6 +580,7 @@ public final class Patcher implements Opcodes {
             if (!k.startsWith("net/mine_diver/glsl/") || k.contains("/mixin/")) continue;
             ClassNode cn = Asm.read(e.getValue());
             fixGlslClass(cn);
+            if (cn.name.equals("net/mine_diver/glsl/Shaders")) guardOptionalTextures(cn);
             List<String> missing = missingRefs(cn);
             if (!missing.isEmpty()) {
                 glslCompatible = false;
@@ -590,6 +591,63 @@ public final class Patcher implements Opcodes {
     }
 
     /** Known pack differences: e.g. Back2Beta made thirdPersonView (kv.A) an int like later versions. */
+    /**
+     * The GLSL mod binds /terrain_nh.png and /terrain_s.png (normal and specular maps) every frame.
+     * Most texture packs do not have them, and some packs' RenderEngine (e.g. Back2Beta) crash
+     * when they reload a texture that does not exist (opening the Texture Packs screen).
+     * Only ask the RenderEngine for them when the current texture pack really has the file.
+     */
+    private void guardOptionalTextures(ClassNode cn) {
+        if (!pool.hasField(MC, "D", "Lik;") || !pool.hasField("ik", "a", "Li;")
+            || !pool.hasMethod("i", "a", "(Ljava/lang/String;)Ljava/io/InputStream;") || !Asm.hasField(cn, "mc", "L" + MC + ";")) {
+            log.warn("  texture pack lookup not found - normal/specular map guard skipped");
+            return;
+        }
+        int n = 0;
+        for (MethodNode m : cn.methods) {
+            for (AbstractInsnNode insn : m.instructions.toArray()) {
+                if (insn instanceof MethodInsnNode && ((MethodInsnNode) insn).owner.equals("ji") && ((MethodInsnNode) insn).name.equals("b")
+                    && ((MethodInsnNode) insn).desc.equals("(Ljava/lang/String;)I")) {
+                    m.instructions.set(insn, new MethodInsnNode(INVOKESTATIC, cn.name, "bs$optionalTexture", "(Lji;Ljava/lang/String;)I", false));
+                    n++;
+                }
+            }
+        }
+        if (n == 0) return;
+        String G = "betashaders/Glsl";
+        MethodNode m = new MethodNode(ACC_PRIVATE | ACC_STATIC | ACC_SYNTHETIC, "bs$optionalTexture", "(Lji;Ljava/lang/String;)I", null, null);
+        InsnList il = m.instructions;
+        LabelNode known = new LabelNode(), load = new LabelNode();
+        il.add(new FieldInsnNode(GETSTATIC, cn.name, "mc", "L" + MC + ";"));
+        il.add(new FieldInsnNode(GETFIELD, MC, "D", "Lik;"));
+        il.add(new FieldInsnNode(GETFIELD, "ik", "a", "Li;"));
+        il.add(new VarInsnNode(ASTORE, 2));
+        il.add(new VarInsnNode(ALOAD, 2));
+        il.add(new VarInsnNode(ALOAD, 1));
+        il.add(new MethodInsnNode(INVOKESTATIC, G, "optionalTexture", "(Ljava/lang/Object;Ljava/lang/String;)I", false));
+        il.add(new VarInsnNode(ISTORE, 3));
+        il.add(new VarInsnNode(ILOAD, 3));
+        il.add(new JumpInsnNode(IFGE, known));
+        il.add(new VarInsnNode(ALOAD, 1));
+        il.add(new VarInsnNode(ALOAD, 2));
+        il.add(new VarInsnNode(ALOAD, 1));
+        il.add(new MethodInsnNode(INVOKEVIRTUAL, "i", "a", "(Ljava/lang/String;)Ljava/io/InputStream;", false));
+        il.add(new MethodInsnNode(INVOKESTATIC, G, "rememberTexture", "(Ljava/lang/String;Ljava/lang/Object;)I", false));
+        il.add(new VarInsnNode(ISTORE, 3));
+        il.add(known);
+        il.add(new VarInsnNode(ILOAD, 3));
+        il.add(new JumpInsnNode(IFNE, load));
+        il.add(new InsnNode(ICONST_0));
+        il.add(new InsnNode(IRETURN));
+        il.add(load);
+        il.add(new VarInsnNode(ALOAD, 0));
+        il.add(new VarInsnNode(ALOAD, 1));
+        il.add(new MethodInsnNode(INVOKEVIRTUAL, "ji", "b", "(Ljava/lang/String;)I", false));
+        il.add(new InsnNode(IRETURN));
+        cn.methods.add(m);
+        log.info("  shader pack normal/specular maps only loaded when the texture pack has them: " + n);
+    }
+
     private void fixGlslClass(ClassNode cn) {
         String desc = pool.fieldDesc("kv", "A");
         if (!"I".equals(desc)) return;

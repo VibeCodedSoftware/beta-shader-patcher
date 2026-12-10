@@ -111,6 +111,30 @@ public final class Glsl {
     }
 
     /** Whether the GL hooks in the Tessellator should feed GLSL vertex attributes. */
+    private static final java.util.Map<String, Boolean> optional = new java.util.HashMap<String, Boolean>();
+    private static Object optionalPack;
+
+    /** Cached "does the current texture pack have this file": -1 unknown, 0 no, 1 yes. */
+    public static int optionalTexture(Object pack, String name) {
+        if (pack != optionalPack) {
+            optional.clear();
+            optionalPack = pack;
+        }
+        Boolean b = optional.get(name);
+        return b == null ? -1 : b ? 1 : 0;
+    }
+
+    /** Records the lookup result (closing the stream) and returns 0 or 1. */
+    public static int rememberTexture(String name, Object stream) {
+        boolean has = stream != null;
+        if (stream instanceof java.io.Closeable) {
+            try { ((java.io.Closeable) stream).close(); } catch (java.io.IOException ignored) { }
+        }
+        optional.put(name, has);
+        if (!has) System.out.println("[BetaShaders] shader pack texture " + name + " not in this texture pack (skipped)");
+        return has ? 1 : 0;
+    }
+
     public static boolean tessellatorActive() {
         return ACTIVE && Shaders.entityAttrib >= 0;
     }
