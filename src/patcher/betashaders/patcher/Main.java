@@ -45,7 +45,7 @@ import javax.swing.UIManager;
  * Modules: --no-shaders, --no-hunger
  */
 public final class Main {
-    public static final String VERSION = "1.1.0";
+    public static final String VERSION = "1.1.1";
 
     private Main() { }
 
@@ -109,6 +109,25 @@ public final class Main {
         };
     }
 
+    /**
+     * The patcher works on packs that keep the game's original (obfuscated) class names, like
+     * Back2Beta. Packs that rebuild the game with other names would be "patched" without effect.
+     */
+    static void checkSupported(MultiMCInstance inst, ClassPool pool) {
+        if (inst != null && (inst.hasComponent("net.fabricmc.fabric-loader") || inst.hasComponent("babric"))) {
+            throw new Patcher.PatchException("this is a Fabric/Babric instance - jar mods are not used there. "
+                + "Use Fabric mods instead (the GLSL Shaders mod exists for Babric).");
+        }
+        String desc = pool.fieldDescOfType(Patcher.MC, "Lpx;");
+        if (desc == null) {
+            String why = pool.hasClass("net/minecraft/src/EntityRenderer")
+                ? "it is a deobfuscated (MCP-named) rebuild of the game, e.g. Beta Recrafted"
+                : "it replaces the game's renderer with its own code, e.g. Better Than Adventure";
+            throw new Patcher.PatchException("this pack is not supported: " + why
+                + ". Only packs that keep the original b1.7.3 class names (like Back2Beta) work.");
+        }
+    }
+
     static void run(MultiMCInstance inst, File vanilla, boolean shaders, boolean hunger, boolean install,
                     File zip, File shaderPack, Patcher.Log log) throws IOException {
         log.info("Instance: " + inst.name() + "  (" + inst.dir + ")");
@@ -127,6 +146,10 @@ public final class Main {
             pool.addJar(f);
         }
         if (mods.isEmpty()) log.info("No jar mods: patching plain b1.7.3");
+        checkSupported(inst, pool);
+        for (String s : inst.skipped) {
+            log.warn("Ignoring jar mod " + s + (install ? " - it will be turned off" : " - remove it from the instance"));
+        }
         if (inst.hasComponent("net.fabricmc.fabric-loader")) {
             log.warn("This is a Fabric instance. That works, but do not also keep the Fabric GLSL mod in mods/.");
         }

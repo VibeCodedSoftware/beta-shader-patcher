@@ -68,15 +68,36 @@ final class MultiMCInstance {
         return !a.isDirectory() && b.isDirectory() ? b : a;
     }
 
+    /** Jar mods left out by jarMods() because they are this tool, not a pack. */
+    final List<String> skipped = new ArrayList<String>();
+    final java.util.Set<String> skippedUids = new java.util.HashSet<String>();
+
+    /** "the installer" / "an older Beta Shader Patcher jar mod" when the jar is ours, else null. */
+    static String ourJar(File f) throws IOException {
+        java.util.zip.ZipFile z = new java.util.zip.ZipFile(f);
+        try {
+            if (z.getEntry("betashaders/patcher/Main.class") != null) return "the installer itself, added by mistake";
+            if (z.getEntry("betashaders/Hooks.class") != null || z.getEntry("betashaders/Hunger.class") != null) return "an older Beta Shader Patcher jar mod";
+            return null;
+        } finally {
+            z.close();
+        }
+    }
+
     /** Enabled jar mods in load order, excluding ours. */
     @SuppressWarnings("unchecked")
     List<File> jarMods() throws IOException {
         List<File> result = new ArrayList<File>();
         for (Map<String, Object> c : components()) {
             String uid = String.valueOf(c.get("uid"));
-            if (!uid.startsWith("org.multimc.jarmod.") || uid.equals(UID) || Boolean.TRUE.equals(c.get("disabled"))) continue;
+            // Any component can carry jar mods: "org.multimc.jarmod.<id>" (Add to Minecraft.jar) or e.g.
+            // "custom.jarmod.<name>" from imported packs. Read every patch file that has a jarMods list.
+            if (uid.equals(UID) || Boolean.TRUE.equals(c.get("disabled"))) continue;
             File patch = new File(dir, "patches/" + uid + ".json");
-            if (!patch.isFile()) throw new IOException("missing " + patch);
+            if (!patch.isFile()) {
+                if (uid.contains("jarmod")) throw new IOException("missing " + patch);
+                continue;                                        // built-in component (Minecraft, LWJGL...)
+            }
             Map<String, Object> p = (Map<String, Object>) MiniJson.parse(read(patch));
             Object mods = p.get("jarMods");
             if (!(mods instanceof List)) continue;
@@ -86,6 +107,12 @@ final class MultiMCInstance {
                 if (fn == null) continue;
                 File f = new File(dir, "jarmods/" + fn);
                 if (!f.isFile()) throw new IOException("jar mod file missing: " + f);
+                String kind = ourJar(f);
+                if (kind != null) {
+                    skipped.add(jm.get("MMC-displayname") + " (" + kind + ")");
+                    skippedUids.add(uid);
+                    continue;
+                }
                 result.add(f);
             }
         }
@@ -130,6 +157,8 @@ final class MultiMCInstance {
         if (!backup.exists()) write(backup, read(packFile));
         List<Map<String, Object>> comps = components();
         for (int k = comps.size() - 1; k >= 0; k--) if (UID.equals(comps.get(k).get("uid"))) comps.remove(k);
+        // copies of this tool that were added with Add to Minecraft.jar by mistake: turn them off
+        for (Map<String, Object> c : comps) if (skippedUids.contains(String.valueOf(c.get("uid")))) c.put("disabled", Boolean.TRUE);
         Map<String, Object> comp = new LinkedHashMap<String, Object>();
         comp.put("cachedName", NAME + " (jar mod)");
         comp.put("uid", UID);

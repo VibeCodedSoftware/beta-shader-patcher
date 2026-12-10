@@ -34,24 +34,68 @@ pack's classes and adds hooks into them, so whatever the pack changed keeps work
 - Packs that only let you eat when hurt now let you eat when hungry instead.
 - Saved with your world. Multiplayer is unaffected.
 
-## Install
+## Install (step by step)
 
 You need Java 8 or newer to run the installer (MultiMC already uses one).
 
-1. Download `BetaShaderPatcher.jar` from the [Releases](../../releases) page.
-2. Set up your pack in MultiMC first (e.g. Back2Beta via *Add to Minecraft.jar*).
-3. Double-click `BetaShaderPatcher.jar` (or run `java -jar BetaShaderPatcher.jar`).
-4. Pick the instance and the modules you want. For shaders, also pick a shader pack:
-   a folder or a zip with a `shaders` folder inside, such as an exported instance.
-5. Choose one of:
-   - **Install into instance**: does everything. It adds the jar mod last in the list
-     and copies the shader pack.
-   - **Save zip for "Add to Minecraft.jar"**: writes a zip you add yourself in MultiMC
-     (Edit Instance → Version → Add to Minecraft.jar). It must stay **below** the pack
-     in the list.
+**Step 1. Set up your pack in MultiMC first.** For example, make a b1.7.3 instance and add
+Back2Beta with *Edit Instance → Version → Add to Minecraft.jar*. Launch it once so MultiMC
+downloads the game, then close the game.
 
-The jar mod is built from your pack's classes. **Re-run the patcher after you update or
-change the pack.**
+**Step 2. Download the installer.** Get `BetaShaderPatcher-<version>.zip` from the
+[Releases](../../releases) page and unzip it anywhere. For the shader pack, also have the
+`multimc-fabric-b1.7.3.zip` shader instance (or any zip or folder with a `shaders` folder inside).
+
+> **Don't add `BetaShaderPatcher.jar` to MultiMC with "Add to Minecraft.jar".** It is the
+> installer, not the mod. If you already did, just run the installer: it turns that entry off.
+
+**Step 3. Double-click `BetaShaderPatcher.jar`.** (If nothing opens, run
+`java -jar BetaShaderPatcher.jar` in a terminal in that folder.)
+
+- *Instance folder*: pick your instance from the list, or use **Browse...** and pick the
+  instance folder (the one that contains `mmc-pack.json`).
+- *Shader pack*: **Browse...** to the shader zip or folder. Leave it empty for water only.
+- Tick the modules you want.
+
+![The installer with an instance and a shader pack picked](docs/step3-installer.png)
+
+**Step 4. Click "Install into instance".** Wait for `Done.` at the bottom of the log.
+It adds the jar mod at the bottom of the instance's list and copies the shader pack into
+`.minecraft/shaders`. `WARNING` lines about a skipped feature are fine: that part is left
+out for that pack and the rest still works.
+
+![The log after a successful install](docs/step4-installed.png)
+
+**Step 5. Restart MultiMC** (so it reloads the instance), then launch the instance.
+
+**Step 6. Check the shaders in game.** Load a world. Press **F8** to turn the shader pack
+(shadows, god rays, bloom) on or off and **F7** for water reflections. All settings are under
+**Options → Shader Settings...**.
+
+**After you update or change the pack, run the installer again** (steps 3–5): the jar mod is
+built from your pack's own files.
+
+Instead of *Install into instance* you can use **Save zip for "Add to Minecraft.jar"** and add
+that zip yourself in MultiMC. It must stay **below** the pack in the list.
+
+### If it doesn't work
+
+| Problem | Fix |
+|---------|-----|
+| The log says `FAILED: this pack is not supported` | The pack rebuilds the game with different internal names (e.g. Beta Recrafted, Better Than Adventure). The patcher only works with packs that keep the original b1.7.3 code, like Back2Beta. |
+| The log says it's a Fabric/Babric instance | Jar mods aren't used there. Use the Fabric GLSL mod instead. |
+| The game crashes right away | *Beta Shader Patcher* must be the **last** jar mod and the installer jar itself must not be in the list. Run the installer again. |
+| Water works but no shadows | Press F8. If the log has no `Copied ... shader files` line, pick the shader zip in step 3 and install again. |
+
+### Tested packs
+
+| Pack | Result |
+|------|--------|
+| Back2Beta 1.7.9 | Works |
+| Mango Pack Beta 1.7.3 (Volume 3) | Works |
+| InfHell 2 | Works (a few extras skipped) |
+| Beta Unleashed v1.1 | Works (a few extras skipped) |
+| Beta Recrafted, Better Than Adventure | Not supported (game rebuilt from source) |
 
 Command line:
 

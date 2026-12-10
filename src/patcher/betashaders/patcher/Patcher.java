@@ -65,20 +65,32 @@ public final class Patcher implements Opcodes {
             if (e.getKey().endsWith(".class")) pool.extra.put(e.getKey(), e.getValue());
         }
 
+        // Each module is all-or-nothing: if it does not fit this pack, its changes are rolled back
+        // and the other modules are still installed.
+        final Map<String, byte[]> pl = payload;
         if (shaders) {
-            patchEntityRenderer();
-            patchRenderGlobal();
-            patchRenderLiving();
-            patchRenderBlocks();
-            patchWorldRenderer();
-            patchTessellator(payload.get("net/mine_diver/glsl/mixin/MixinTessellator.class"));
-            patchStartGame();
-            addGlslClasses(payload);
+            shaders = module("Water + GLSL shaders", new Runnable() {
+                public void run() {
+                    patchEntityRenderer();
+                    patchRenderGlobal();
+                    patchRenderLiving();
+                    patchRenderBlocks();
+                    patchWorldRenderer();
+                    patchTessellator(pl.get("net/mine_diver/glsl/mixin/MixinTessellator.class"));
+                    patchStartGame();
+                    addGlslClasses(pl);
+                }
+            });
         }
         if (hunger) {
-            new HungerPatches(this).apply();
+            hunger = module("Hunger bar", new Runnable() {
+                public void run() { new HungerPatches(Patcher.this).apply(); }
+            });
         }
-        patchOptionsScreen(payload);
+        if (!shaders && !hunger) throw new PatchException("nothing could be installed into this pack");
+        module("Settings button", new Runnable() {
+            public void run() { patchOptionsScreen(pl); }
+        });
 
         // Runtime classes and resources (everything in the payload except mixin sources).
         for (Map.Entry<String, byte[]> e : payload.entrySet()) {
@@ -96,6 +108,26 @@ public final class Patcher implements Opcodes {
     }
 
     static final String MENU = "BetaShaderSettings";
+
+    /** Runs a module; on PatchException restores everything it changed and returns false. */
+    private boolean module(String name, Runnable r) {
+        Map<String, byte[]> outBefore = new LinkedHashMap<String, byte[]>(out);
+        Map<String, byte[]> filesBefore = new LinkedHashMap<String, byte[]>(pool.files);
+        boolean glslBefore = glslCompatible;
+        try {
+            r.run();
+            return true;
+        } catch (PatchException e) {
+            out.clear();
+            out.putAll(outBefore);
+            pool.files.clear();
+            pool.files.putAll(filesBefore);
+            pool.clearCache();
+            glslCompatible = glslBefore;
+            log.warn(name + " skipped for this pack: " + e.getMessage());
+            return false;
+        }
+    }
 
     /** Options screen: adds a "Shader Settings..." button that opens our settings screen. Optional. */
     private void patchOptionsScreen(Map<String, byte[]> payload) {

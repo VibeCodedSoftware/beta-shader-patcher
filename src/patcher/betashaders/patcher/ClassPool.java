@@ -55,6 +55,18 @@ final class ClassPool {
         return classBytes(internalName) != null;
     }
 
+    /** Name of a non-static field of the given type in the class, or null. */
+    String fieldDescOfType(String owner, String desc) {
+        ClassNode cn = node(owner);
+        if (cn == null) return null;
+        for (org.objectweb.asm.tree.FieldNode f : cn.fields) if (f.desc.equals(desc)) return f.name;
+        return null;
+    }
+
+    void clearCache() {
+        nodes.clear();
+    }
+
     /** Read-only parsed view (cached). */
     ClassNode node(String internalName) {
         String key = internalName + ".class";
